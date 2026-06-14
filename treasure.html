@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Treasure Hunter — Base</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+  <style>
+    :root{
+      --blue:#0052FF;--blue2:#3B82F6;--blue-dark:#003ACC;--blue-glow:rgba(0,82,255,.2);
+      --bg:#F0F5FF;--card:#fff;--border:#DCE5FF;
+      --dark:#0A0B1E;--gray:#6B7A9D;--light:#EEF2FF;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--dark);min-height:100vh}
+    .hdr{background:linear-gradient(135deg,#0052FF,#003ACC);padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 20px rgba(0,82,255,.3)}
+    .hdr-brand{display:flex;align-items:center;gap:10px}
+    .hdr-icon{font-size:24px}
+    .hdr-name{font-size:18px;font-weight:900;color:#fff;letter-spacing:-.3px}
+    .hdr-round{font-size:12px;background:rgba(255,255,255,.15);color:#fff;padding:4px 12px;border-radius:20px;font-weight:600}
+    .hdr-right{display:flex;align-items:center;gap:10px}
+    .w-btn{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:6px 14px;font-size:12px;font-weight:600;color:#fff;cursor:pointer;transition:all .15s;font-family:inherit}
+    .w-btn:hover{background:rgba(255,255,255,.25)}
+    .w-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.5)}
+    .w-dot.on{background:#4ADE80}
+    .nav{display:flex;background:#fff;border-bottom:1px solid var(--border);padding:0 24px}
+    .nav-tab{padding:14px 18px;border:none;background:transparent;font-size:14px;font-weight:600;color:var(--gray);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s;font-family:inherit}
+    .nav-tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+    .page{display:none}.page.active{display:block}
+    .hunt-layout{display:grid;grid-template-columns:1fr 280px;gap:20px;padding:20px 24px;max-width:1100px;margin:0 auto}
+    @media(max-width:768px){.hunt-layout{grid-template-columns:1fr;padding:14px}}
+    .hint-banner{border-radius:16px;padding:16px 20px;margin-bottom:16px;display:flex;align-items:center;gap:14px;display:none;animation:slideIn .3s ease}
+    @keyframes slideIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+    .hint-emoji{font-size:32px;flex-shrink:0}
+    .hint-text{font-size:20px;font-weight:900}
+    .hint-sub{font-size:13px;opacity:.75;margin-top:2px}
+    .grid-wrap{background:#fff;border-radius:20px;padding:16px;box-shadow:0 4px 24px rgba(0,82,255,.08);border:1px solid var(--border)}
+    .grid-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .grid-title{font-size:14px;font-weight:700;color:var(--gray)}
+    .grid-legend{display:flex;gap:8px;font-size:11px;color:var(--gray)}
+    .legend-dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+    #grid{display:grid;grid-template-columns:repeat(20,1fr);gap:2px;width:100%;aspect-ratio:1}
+    .cell{border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:10px;transition:all .15s;position:relative;aspect-ratio:1;background:var(--light);border:1px solid var(--border)}
+    .cell:hover:not(.dug){background:var(--blue);transform:scale(1.15);z-index:2;box-shadow:0 0 8px var(--blue-glow)}
+    .cell.dug{cursor:default;border:none}
+    .cell.found-cell{animation:treasure .6s ease}
+    @keyframes treasure{0%{transform:scale(1)}50%{transform:scale(1.4)}100%{transform:scale(1)}}
+    .cell-inner{font-size:8px;line-height:1}
+    .sidebar{display:flex;flex-direction:column;gap:14px}
+    .scard{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 12px rgba(0,82,255,.06);border:1px solid var(--border)}
+    .scard-title{font-size:12px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+    .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .stat{background:var(--light);border-radius:12px;padding:12px 8px;text-align:center}
+    .sv{font-size:24px;font-weight:900;color:var(--dark)}
+    .sl{font-size:11px;color:var(--gray);margin-top:2px}
+    .digs-big{font-size:48px;font-weight:900;color:var(--blue);text-align:center;line-height:1}
+    .digs-lbl{font-size:13px;color:var(--gray);text-align:center;margin-top:4px}
+    .digs-bonus{font-size:12px;color:#4ADE80;text-align:center;margin-top:4px;font-weight:600}
+    .reg-overlay{position:fixed;inset:0;background:rgba(10,11,30,.6);display:flex;align-items:center;justify-content:center;z-index:200;backdrop-filter:blur(4px)}
+    .reg-card{background:#fff;border-radius:24px;padding:36px;max-width:420px;width:90%;text-align:center;box-shadow:0 24px 80px rgba(0,82,255,.2)}
+    .reg-icon{font-size:56px;margin-bottom:16px;display:block}
+    .reg-title{font-size:24px;font-weight:900;color:var(--dark);margin-bottom:8px}
+    .reg-sub{font-size:14px;color:var(--gray);line-height:1.7;margin-bottom:20px}
+    .reg-info{display:flex;gap:8px;justify-content:center;margin-bottom:20px}
+    .reg-pill{background:var(--light);border:1.5px solid var(--blue);border-radius:20px;padding:6px 16px;font-size:13px;font-weight:700;color:var(--blue)}
+    .win-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:300;backdrop-filter:blur(6px)}
+    .win-card{background:linear-gradient(135deg,#0052FF,#003ACC);border-radius:24px;padding:40px;text-align:center;max-width:380px;width:90%;color:#fff;animation:winPop .4s cubic-bezier(.34,1.56,.64,1)}
+    @keyframes winPop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+    .win-emoji{font-size:72px;margin-bottom:16px;display:block}
+    .win-title{font-size:28px;font-weight:900;margin-bottom:8px}
+    .win-sub{font-size:14px;opacity:.8;line-height:1.6;margin-bottom:24px}
+    .conn-overlay{position:fixed;inset:0;background:linear-gradient(135deg,#0052FF,#003ACC);display:flex;align-items:center;justify-content:center;z-index:200}
+    .conn-card{text-align:center;color:#fff;padding:40px}
+    .conn-icon{font-size:80px;display:block;margin-bottom:24px}
+    .conn-title{font-size:36px;font-weight:900;margin-bottom:12px;letter-spacing:-.5px}
+    .conn-sub{font-size:16px;opacity:.75;line-height:1.7;margin-bottom:32px}
+    .btn{width:100%;padding:16px;border-radius:14px;border:none;font-size:16px;font-weight:700;cursor:pointer;transition:all .15s;font-family:inherit}
+    .btn:disabled{opacity:.4;cursor:not-allowed}
+    .btn-blue{background:#fff;color:var(--blue);box-shadow:0 4px 20px rgba(0,0,0,.15)}
+    .btn-blue:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 28px rgba(0,0,0,.2)}
+    .btn-solid{background:var(--blue);color:#fff;box-shadow:0 4px 16px var(--blue-glow)}
+    .btn-solid:hover:not(:disabled){background:var(--blue-dark);transform:translateY(-1px)}
+    .btn-solid:active{transform:scale(.97)}
+    .btn-copy{background:var(--light);color:var(--dark);border:1px solid var(--border);padding:12px;font-size:13px;font-weight:700;width:100%;cursor:pointer;border-radius:10px;margin-top:8px;transition:all .15s;font-family:inherit}
+    .btn-copy:hover{border-color:var(--blue);color:var(--blue)}
+    .sb{margin-top:10px;padding:12px 14px;border-radius:12px;font-size:13px;display:none;font-weight:500}
+    .sb-p{background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE}
+    .sb-s{background:#F0FDF4;color:#166534;border:1px solid #BBF7D0;font-weight:700}
+    .sb-e{background:#FFF5F5;color:#DC2626;border:1px solid #FCA5A5}
+    .txlink{display:none;margin-top:6px;font-size:12px;color:var(--blue);text-decoration:none;font-weight:600}
+    .board-wrap{padding:24px;max-width:760px;margin:0 auto}
+    .board-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    .board-title{font-size:22px;font-weight:900}
+    .board-badge{font-size:12px;color:var(--gray);background:#fff;border:1px solid var(--border);padding:5px 12px;border-radius:20px;font-weight:600}
+    .board-list{display:flex;flex-direction:column;gap:8px}
+    .board-row{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px 18px;transition:all .15s}
+    .board-row:hover{border-color:var(--blue-glow);box-shadow:0 2px 12px rgba(0,82,255,.08)}
+    .board-row.me{border-color:var(--blue);background:var(--light)}
+    .brnk{font-size:16px;font-weight:900;width:30px;color:#CBD5E1}
+    .brnk.g{color:#F59E0B}.brnk.s{color:#94A3B8}.brnk.b{color:#B45309}
+    .baddr{flex:1;font-size:13px;font-family:monospace;color:var(--dark)}
+    .bwins{font-size:18px;font-weight:900;color:var(--blue)}
+    .bwins-lbl{font-size:11px;color:var(--gray);margin-left:3px}
+    .empty-st{text-align:center;padding:60px;color:var(--gray);font-size:15px}
+    .last-winner-bar{background:linear-gradient(135deg,var(--blue),var(--blue-dark));border-radius:14px;padding:14px 20px;margin-bottom:16px;display:flex;align-items:center;gap:12px;color:#fff}
+    .lw-icon{font-size:24px}
+    .lw-lbl{font-size:12px;opacity:.75}
+    .lw-addr{font-size:15px;font-weight:700;font-family:monospace}
+    .refer-wrap{padding:24px;max-width:580px;margin:0 auto}
+    .ref-hero{background:linear-gradient(135deg,var(--blue),var(--blue-dark));border-radius:22px;padding:36px;text-align:center;color:#fff;margin-bottom:20px}
+    .ref-num{font-size:72px;font-weight:900;line-height:1;letter-spacing:-3px}
+    .ref-lbl{font-size:14px;opacity:.8;margin-top:4px}
+    .ref-note{font-size:12px;opacity:.6;margin-top:4px}
+    .prog-item{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:10px}
+    .prog-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:13px}
+    .prog-label{font-weight:700}
+    .prog-val{color:var(--gray)}
+    .prog-bg{background:var(--light);border-radius:99px;height:8px}
+    .prog-fill{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--blue),var(--blue-dark));transition:width .6s}
+    .link-lbl{font-size:13px;font-weight:700;color:var(--dark);margin-bottom:6px}
+    .link-box{background:var(--light);border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:12px;color:var(--gray);font-family:monospace;word-break:break-all}
+    .tab-conn{text-align:center;padding:60px 24px}
+    .tab-conn-icon{font-size:52px;display:block;margin-bottom:14px}
+    .tab-conn-title{font-size:22px;font-weight:900;margin-bottom:8px}
+    .tab-conn-sub{font-size:14px;color:var(--gray);line-height:1.7;margin-bottom:24px}
+    .footer{text-align:center;padding:20px;margin-top:8px}
+    .footer a{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--gray);text-decoration:none;padding:8px 18px;border-radius:20px;border:1px solid var(--border);background:#fff;transition:all .15s}
+    .footer a:hover{border-color:var(--blue);color:var(--blue);box-shadow:0 2px 12px rgba(0,82,255,.1)}
+    .footer-x{width:16px;height:16px}
+    #sec-nocon{display:block}
+    #sec-unreg,#sec-reg{display:none}
+  </style>
+</head>
+<body>
+
+<div class="conn-overlay" id="conn-overlay">
+  <div class="conn-card">
+    <span class="conn-icon">🗺️</span>
+    <div class="conn-title">Treasure Hunter</div>
+    <div class="conn-sub">Find the hidden treasure on a 20×20 map.<br/>Every 3 referrals = +1 bonus dig per day.</div>
+    <button class="btn btn-blue" onclick="connectWallet()" style="max-width:260px;margin:0 auto">Connect Wallet</button>
+  </div>
+</div>
+
+<div class="reg-overlay" id="reg-overlay" style="display:none">
+  <div class="reg-card">
+    <span class="reg-icon">⛏️</span>
+    <div class="reg-title">Ready to Hunt?</div>
+    <div class="reg-sub">Register once to start digging.<br/>1 free dig per day + bonus digs from referrals.</div>
+    <div class="reg-info">
+      <div class="reg-pill">⛏️ 1 dig / day</div>
+      <div class="reg-pill">👥 3 refs = +1 dig</div>
+    </div>
+    <button class="btn btn-solid" id="reg-btn" onclick="doRegister()">Register &amp; Start Digging</button>
+    <p id="refby-reg" style="font-size:12px;color:var(--gray);margin-top:10px"></p>
+    <div class="sb" id="reg-sb"></div>
+  </div>
+</div>
+
+<div class="win-overlay" id="win-overlay">
+  <div class="win-card">
+    <span class="win-emoji">💎</span>
+    <div class="win-title">You Found It!</div>
+    <div class="win-sub" id="win-msg">Congratulations! A new treasure is now hidden.</div>
+    <button class="btn btn-blue" onclick="closeWin()">Play Next Round →</button>
+  </div>
+</div>
+
+<header class="hdr">
+  <div class="hdr-brand">
+    <span class="hdr-icon">🗺️</span>
+    <span class="hdr-name">Treasure Hunter</span>
+  </div>
+  <div class="hdr-right">
+    <span class="hdr-round" id="hdr-round">Round #—</span>
+    <button class="w-btn" id="w-btn" onclick="connectWallet()">
+      <span class="w-dot" id="w-dot"></span>
+      <span id="w-label">Connect</span>
+    </button>
+  </div>
+</header>
+
+<nav class="nav">
+  <button class="nav-tab active" onclick="go('hunt')">⛏️ Hunt</button>
+  <button class="nav-tab" onclick="go('board')">🏆 Board</button>
+  <button class="nav-tab" onclick="go('refer')">👥 Refer</button>
+</nav>
+
+<div id="pg-hunt" class="page active">
+  <div class="hunt-layout">
+    <div>
+      <div class="hint-banner" id="hint-banner">
+        <div class="hint-emoji" id="hint-emoji">🤔</div>
+        <div>
+          <div class="hint-text" id="hint-text">—</div>
+          <div class="hint-sub" id="hint-sub">Keep digging!</div>
+        </div>
+      </div>
+      <div class="grid-wrap">
+        <div class="grid-top">
+          <span class="grid-title">20 × 20 Map — click to dig</span>
+          <div class="grid-legend">
+            <span><span class="legend-dot" style="background:#FF3B30"></span> Hot</span>
+            <span><span class="legend-dot" style="background:#29B6F6"></span> Cold</span>
+            <span><span class="legend-dot" style="background:#FFD700"></span> Found</span>
+          </div>
+        </div>
+        <div id="grid"></div>
+      </div>
+      <div class="sb" id="dig-sb" style="margin-top:12px"></div>
+      <a class="txlink" id="txlink" target="_blank" style="display:none">View on BaseScan ↗</a>
+    </div>
+    <div class="sidebar">
+      <div class="scard">
+        <div class="scard-title">Digs Available</div>
+        <div class="digs-big" id="v-digs">—</div>
+        <div class="digs-lbl">digs left today</div>
+        <div class="digs-bonus" id="v-bonus"></div>
+      </div>
+      <div class="scard">
+        <div class="scard-title">My Stats</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="sv" id="v-wins">0</div><div class="sl">🏆 Wins</div></div>
+          <div class="stat"><div class="sv" id="v-refs">0</div><div class="sl">👥 Refs</div></div>
+          <div class="stat"><div class="sv" id="v-total">—</div><div class="sl">⛏️ All Digs</div></div>
+          <div class="stat"><div class="sv" id="v-players">—</div><div class="sl">👤 Players</div></div>
+        </div>
+      </div>
+      <div class="scard">
+        <div class="scard-title">How to Play</div>
+        <div style="font-size:13px;color:var(--gray);line-height:1.8">
+          🗺️ Click any cell to dig<br/>
+          🌡️ You'll get a heat hint<br/>
+          💎 Find the treasure to win<br/>
+          👥 3 referrals = +1 dig/day
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="pg-board" class="page">
+  <div class="board-wrap">
+    <div class="last-winner-bar" id="last-winner-bar" style="display:none">
+      <span class="lw-icon">🏆</span>
+      <div>
+        <div class="lw-lbl">Last Round Winner</div>
+        <div class="lw-addr" id="last-winner-addr">—</div>
+      </div>
+    </div>
+    <div class="board-hd">
+      <div class="board-title">🏆 Leaderboard</div>
+      <div class="board-badge" id="board-badge">—</div>
+    </div>
+    <div class="board-list" id="board-list"><div class="empty-st">Loading...</div></div>
+  </div>
+</div>
+
+<div id="pg-refer" class="page">
+  <div class="refer-wrap">
+    <div id="sec-nocon">
+      <div class="tab-conn">
+        <span class="tab-conn-icon">🔗</span>
+        <div class="tab-conn-title">Get Your Referral Link</div>
+        <div class="tab-conn-sub">Connect your wallet and register<br/>to unlock your referral link.</div>
+        <button class="btn btn-solid" onclick="connectWallet()" style="max-width:260px;margin:0 auto">Connect Wallet</button>
+      </div>
+    </div>
+    <div id="sec-unreg">
+      <div class="tab-conn">
+        <span class="tab-conn-icon">⛏️</span>
+        <div class="tab-conn-title">Register First</div>
+        <div class="tab-conn-sub">Go to the Hunt tab and register<br/>to unlock your referral link.</div>
+        <button class="btn btn-solid" onclick="go('hunt')" style="max-width:260px;margin:0 auto">Start Hunting →</button>
+      </div>
+    </div>
+    <div id="sec-reg">
+      <div class="ref-hero">
+        <div class="ref-num" id="my-ref-count">0</div>
+        <div class="ref-lbl">total referrals</div>
+        <div class="ref-note">Every 3 referrals = +1 bonus dig per day</div>
+      </div>
+      <div class="prog-item">
+        <div class="prog-hd"><span class="prog-label">⛏️ Progress to Next Bonus Dig</span><span class="prog-val" id="ref-prog-text">0/3</span></div>
+        <div class="prog-bg"><div class="prog-fill" id="ref-prog-fill" style="width:0%"></div></div>
+      </div>
+      <div class="link-lbl">Your referral link:</div>
+      <div class="link-box" id="my-link">—</div>
+      <button class="btn-copy" id="copy-btn" onclick="copyLink()">📋 Copy Link</button>
+      <p style="font-size:12px;color:var(--gray);text-align:center;margin-top:10px" id="refby-show"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+const CA='0x8933801be1ea7e5a0991f5adbf334fc875c99882';
+const CID='0x2105';
+const RPC='https://mainnet.base.org';
+const EXPL='https://basescan.org/tx/';
+const ZERO='0x0000000000000000000000000000000000000000';
+const GRID=20;
+const ABI=[
+  {inputs:[{name:'referrer',type:'address'}],name:'register',outputs:[],stateMutability:'nonpayable',type:'function'},
+  {inputs:[{name:'x',type:'uint256'},{name:'y',type:'uint256'}],name:'dig',outputs:[],stateMutability:'nonpayable',type:'function'},
+  {inputs:[{name:'user',type:'address'}],name:'digsLeft',outputs:[{type:'uint256'}],stateMutability:'view',type:'function'},
+  {inputs:[],name:'round',outputs:[{type:'uint256'}],stateMutability:'view',type:'function'},
+  {inputs:[],name:'lastWinner',outputs:[{type:'address'}],stateMutability:'view',type:'function'},
+  {inputs:[],name:'totalDigs',outputs:[{type:'uint256'}],stateMutability:'view',type:'function'},
+  {inputs:[],name:'totalPlayers',outputs:[{type:'uint256'}],stateMutability:'view',type:'function'},
+  {inputs:[{name:'',type:'address'}],name:'wins',outputs:[{type:'uint256'}],stateMutability:'view',type:'function'},
+  {inputs:[{name:'',type:'address'}],name:'referralCount',outputs:[{type:'uint256'}],stateMutability:'view',type:'function'},
+  {inputs:[{name:'',type:'address'}],name:'referredBy',outputs:[{type:'address'}],stateMutability:'view',type:'function'},
+  {inputs:[{name:'',type:'address'}],name:'registered',outputs:[{type:'bool'}],stateMutability:'view',type:'function'},
+  {inputs:[{name:'',type:'address'}],name:'bonusDigs',outputs:[{type:'uint256'}],stateMutability:'view',type:'function'},
+  {anonymous:false,inputs:[{indexed:true,name:'user',type:'address'},{indexed:false,name:'x',type:'uint256'},{indexed:false,name:'y',type:'uint256'},{indexed:false,name:'hint',type:'string'},{indexed:false,name:'found',type:'bool'},{indexed:false,name:'round',type:'uint256'}],name:'Dug',type:'event'},
+  {anonymous:false,inputs:[{indexed:true,name:'round',type:'uint256'},{indexed:true,name:'winner',type:'address'},{indexed:false,name:'x',type:'uint256'},{indexed:false,name:'y',type:'uint256'}],name:'TreasureFound',type:'event'},
+  {anonymous:false,inputs:[{indexed:true,name:'user',type:'address'},{indexed:true,name:'referrer',type:'address'}],name:'Registered',type:'event'}
+];
+const HINT_CFG={
+  'Found!':   {bg:'#FFD700',color:'#000',emoji:'💎',sub:'You found the treasure! 🎉'},
+  'On Fire!': {bg:'#FF3B30',color:'#fff',emoji:'🔥',sub:'Just 1-2 cells away!'},
+  'Very Hot!':{bg:'#FF6B00',color:'#fff',emoji:'♨️',sub:'Very close, keep digging!'},
+  'Hot':      {bg:'#FF9F0A',color:'#000',emoji:'🌡️',sub:'Getting warmer...'},
+  'Warm':     {bg:'#FFD60A',color:'#000',emoji:'☀️',sub:'On the right track!'},
+  'Cold':     {bg:'#29B6F6',color:'#000',emoji:'❄️',sub:'A bit far, try elsewhere.'},
+  'Ice Cold!':{bg:'#0052FF',color:'#fff',emoji:'🧊',sub:'Very far away!'},
+};
+let prov,sign,C,me,curRound=0,dugCells={},boardLoaded=false,digging=false;
+const urlRef=new URLSearchParams(location.search).get('ref')||'';
+function go(n){
+  document.querySelectorAll('.nav-tab').forEach((t,i)=>t.classList.toggle('active',['hunt','board','refer'][i]===n));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('pg-'+n).classList.add('active');
+  if(n==='board'&&!boardLoaded)loadBoard();
+}
+async function connectWallet(){
+  if(!window.ethereum){alert('Install MetaMask or Coinbase Wallet.');return;}
+  try{
+    try{await ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:CID}]});}
+    catch(e){if(e.code===4902)await ethereum.request({method:'wallet_addEthereumChain',params:[{chainId:CID,chainName:'Base',nativeCurrency:{name:'ETH',symbol:'ETH',decimals:18},rpcUrls:[RPC],blockExplorerUrls:['https://basescan.org']}]});}
+    prov=new ethers.providers.Web3Provider(ethereum);
+    sign=prov.getSigner();
+    me=await sign.getAddress();
+    C=new ethers.Contract(ethers.utils.getAddress(CA),ABI,sign);
+    document.getElementById('conn-overlay').style.display='none';
+    document.getElementById('w-dot').className='w-dot on';
+    document.getElementById('w-label').textContent=me.slice(0,6)+'...'+me.slice(-4);
+    document.getElementById('sec-nocon').style.display='none';
+    await loadAll();
+  }catch(e){alert('Error: '+(e.reason||e.message));}
+}
+async function loadAll(){
+  try{
+    const[isReg,round,dLeft,wins,refs,total,players,bonus,lastW]=await Promise.all([
+      C.registered(me),C.round(),C.digsLeft(me),C.wins(me),C.referralCount(me),
+      C.totalDigs(),C.totalPlayers(),C.bonusDigs(me),C.lastWinner()
+    ]);
+    curRound=Number(round);
+    document.getElementById('hdr-round').textContent='Round #'+curRound;
+    document.getElementById('v-wins').textContent=wins.toString();
+    document.getElementById('v-refs').textContent=refs.toString();
+    document.getElementById('v-total').textContent=total.toString();
+    document.getElementById('v-players').textContent=players.toString();
+    document.getElementById('v-digs').textContent=dLeft.toString();
+    document.getElementById('v-bonus').textContent=Number(bonus)>0?'+'+bonus+' bonus digs today':'';
+    if(lastW&&lastW!==ZERO){document.getElementById('last-winner-bar').style.display='flex';document.getElementById('last-winner-addr').textContent=lastW.slice(0,10)+'...'+lastW.slice(-6);}
+    if(!isReg){
+      document.getElementById('reg-overlay').style.display='flex';
+      if(urlRef&&urlRef.toLowerCase()!==me.toLowerCase())document.getElementById('refby-reg').textContent='Referred by: '+urlRef.slice(0,6)+'...'+urlRef.slice(-4);
+    }
+    await loadGridState();
+    loadRef(isReg,Number(refs));
+  }catch(e){console.error(e);}
+}
+async function loadGridState(){
+  try{
+    const rp=prov||new ethers.providers.JsonRpcProvider(RPC);
+    const rc=C||new ethers.Contract(ethers.utils.getAddress(CA),ABI,rp);
+    const evs=await rc.queryFilter(rc.filters.Dug());
+    dugCells={};
+    for(const e of evs){if(Number(e.args.round)===curRound){const key=e.args.x+','+e.args.y;dugCells[key]={hint:e.args.hint,digger:e.args.user,found:e.args.found};}}
+    renderGrid();
+  }catch(e){console.error(e);renderGrid();}
+}
+function renderGrid(){
+  const g=document.getElementById('grid');g.innerHTML='';
+  for(let y=0;y<GRID;y++){for(let x=0;x<GRID;x++){
+    const cell=document.createElement('div');cell.className='cell';
+    const key=x+','+y;
+    if(dugCells[key]){
+      const cfg=HINT_CFG[dugCells[key].hint]||{bg:'#E2E8F0',color:'#000',emoji:'?'};
+      cell.style.background=cfg.bg;cell.style.color=cfg.color;cell.className='cell dug';
+      cell.innerHTML='<div class="cell-inner">'+cfg.emoji+'</div>';
+      cell.title=dugCells[key].hint;
+      if(dugCells[key].found)cell.classList.add('found-cell');
+    }else{cell.onclick=()=>digCell(x,y);cell.title='Dig at ('+x+','+y+')';}
+    g.appendChild(cell);
+  }}
+}
+async function digCell(x,y){
+  if(digging)return;const key=x+','+y;if(dugCells[key])return;digging=true;
+  document.getElementById('hint-banner').style.display='none';document.getElementById('txlink').style.display='none';
+  sbox('Digging at ('+x+','+y+')...','sb-p','dig-sb');
+  try{
+    const tx=await C.dig(x,y);sbox('Waiting for confirmation...','sb-p','dig-sb');
+    const receipt=await tx.wait();
+    let hint='',found=false;
+    for(const log of receipt.logs){try{const p=C.interface.parseLog(log);if(p&&p.name==='Dug'){hint=p.args.hint;found=p.args.found;break;}}catch{}}
+    const lk=document.getElementById('txlink');lk.href=EXPL+receipt.hash;lk.style.display='inline-block';
+    document.getElementById('dig-sb').style.display='none';
+    if(hint){showHint(hint,x,y);dugCells[key]={hint,digger:me,found};renderGrid();
+      if(found){curRound++;document.getElementById('hdr-round').textContent='Round #'+curRound;
+        setTimeout(()=>{document.getElementById('win-msg').textContent='You found it at ('+x+','+y+')! A new treasure is now hidden!';document.getElementById('win-overlay').style.display='flex';},600);}}
+    const[dLeft,wins,bonus]=await Promise.all([C.digsLeft(me),C.wins(me),C.bonusDigs(me)]);
+    document.getElementById('v-digs').textContent=dLeft.toString();document.getElementById('v-wins').textContent=wins.toString();
+    document.getElementById('v-bonus').textContent=Number(bonus)>0?'+'+bonus+' bonus digs today':'';
+  }catch(e){sbox((e.reason||e.message||'').includes('No digs')?'No digs left! Refer 3 people for a bonus dig.':'Error: '+(e.reason||e.message||'').slice(0,80),'sb-e','dig-sb');}
+  digging=false;
+}
+function showHint(hint,x,y){
+  const cfg=HINT_CFG[hint]||{bg:'#E2E8F0',color:'#000',emoji:'?',sub:'Keep digging!'};
+  const b=document.getElementById('hint-banner');
+  b.style.background=cfg.bg;b.style.border='1px solid '+cfg.bg;b.style.color=cfg.color;b.style.display='flex';
+  document.getElementById('hint-emoji').textContent=cfg.emoji;
+  document.getElementById('hint-text').style.color=cfg.color;document.getElementById('hint-text').textContent=hint+' at ('+x+','+y+')';
+  document.getElementById('hint-sub').textContent=cfg.sub;
+}
+function closeWin(){document.getElementById('win-overlay').style.display='none';dugCells={};renderGrid();boardLoaded=false;}
+async function doRegister(){
+  const btn=document.getElementById('reg-btn');btn.disabled=true;sbox('Registering...','sb-p','reg-sb');
+  try{
+    const ref=(urlRef&&ethers.utils.isAddress(urlRef)&&urlRef.toLowerCase()!==me.toLowerCase())?urlRef:ZERO;
+    const tx=await C.register(ref);sbox('Waiting...','sb-p','reg-sb');await tx.wait();
+    sbox('Registered! Start digging 🎉','sb-s','reg-sb');setTimeout(()=>{document.getElementById('reg-overlay').style.display='none';},1200);
+  }catch(e){sbox('Error: '+(e.reason||e.message||'').slice(0,80),'sb-e','reg-sb');btn.disabled=false;}
+}
+function loadRef(isReg,rc){
+  if(!isReg){document.getElementById('sec-unreg').style.display='block';document.getElementById('sec-reg').style.display='none';return;}
+  document.getElementById('sec-unreg').style.display='none';document.getElementById('sec-reg').style.display='block';
+  document.getElementById('my-ref-count').textContent=rc;
+  document.getElementById('my-link').textContent=location.origin+location.pathname+'?ref='+me;
+  const prog=rc%3;document.getElementById('ref-prog-text').textContent=prog+'/3';
+  document.getElementById('ref-prog-fill').style.width=(prog/3*100)+'%';
+  C.referredBy(me).then(refBy=>{if(refBy&&refBy!==ZERO)document.getElementById('refby-show').textContent='Referred by: '+refBy.slice(0,6)+'...'+refBy.slice(-4);}).catch(()=>{});
+}
+async function loadBoard(){
+  try{
+    const rp=prov||new ethers.providers.JsonRpcProvider(RPC);
+    const rc=C||new ethers.Contract(ethers.utils.getAddress(CA),ABI,rp);
+    const evs=await rc.queryFilter(rc.filters.TreasureFound());
+    const counts={};for(const e of evs){const w=e.args.winner.toLowerCase();counts[w]=(counts[w]||0)+1;}
+    const data=Object.entries(counts).map(([a,w])=>({a,w})).sort((x,y)=>y.w-x.w);
+    const[total,lastW]=await Promise.all([rc.totalPlayers(),rc.lastWinner()]);
+    document.getElementById('board-badge').textContent=total.toString()+' hunters';
+    if(lastW&&lastW!==ZERO){document.getElementById('last-winner-bar').style.display='flex';document.getElementById('last-winner-addr').textContent=lastW.slice(0,10)+'...'+lastW.slice(-6);}
+    const list=document.getElementById('board-list');
+    if(!data.length){list.innerHTML='<div class="empty-st">No winners yet.<br/>Be the first to find the treasure!</div>';boardLoaded=true;return;}
+    list.innerHTML=data.map(({a,w},i)=>{
+      const rk=i===0?'g':i===1?'s':i===2?'b':'';const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1);
+      const isMe=me&&a.toLowerCase()===me.toLowerCase();
+      return`<div class="board-row ${isMe?'me':''}"><span class="brnk ${rk}">${medal}</span><span class="baddr">${a.slice(0,10)}...${a.slice(-8)}${isMe?' 👈':''}</span><span class="bwins">${w}<span class="bwins-lbl">wins</span></span></div>`;
+    }).join('');boardLoaded=true;
+  }catch(e){document.getElementById('board-list').innerHTML='<div class="empty-st">Could not load.</div>';}
+}
+function copyLink(){navigator.clipboard.writeText(document.getElementById('my-link').textContent).then(()=>{const b=document.getElementById('copy-btn');b.textContent='✅ Copied!';setTimeout(()=>{b.textContent='📋 Copy Link';},2000);});}
+function sbox(msg,cls,id){const el=document.getElementById(id);el.textContent=msg;el.className='sb '+cls;el.style.display='block';}
+window.addEventListener('load',()=>{if(window.ethereum?.selectedAddress)connectWallet();});
+</script>
+
+<footer class="footer">
+  <a href="https://x.com/a3mir78" target="_blank" rel="noopener">
+    <svg class="footer-x" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.745l7.73-8.835L1.254 2.25H8.08l4.253 5.622 5.911-5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+    Built by a3mir
+  </a>
+</footer>
+</body>
+</html>
